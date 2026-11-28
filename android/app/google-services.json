@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "277730575284",
+    "project_id": "servicelink-de9a0",
+    "storage_bucket": "servicelink-de9a0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:277730575284:android:3f0822f5dea7ee125ce8e1",
+        "android_client_info": {
+          "package_name": "com.cse327.servicelink.service_link_327"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxQOllhV_bLmWVKld0XCNLcYmR81NSmk8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:277730575284:android:03fa80e17aa3d0245ce8e1",
+        "android_client_info": {
+          "package_name": "com.example.servicelink"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxQOllhV_bLmWVKld0XCNLcYmR81NSmk8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

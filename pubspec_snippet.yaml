@@ -1,0 +1,20 @@
+# 1) Copy the 4 PNG files into your Flutter project: assets/icon/
+# 2) Add this to pubspec.yaml (and register the assets folder)
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon_1024.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "assets/icon/app_icon_background.png"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+
+flutter:
+  assets:
+    - assets/icon/
+
+# 3) Run:
+#    flutter pub get
+#    dart run flutter_launcher_icons

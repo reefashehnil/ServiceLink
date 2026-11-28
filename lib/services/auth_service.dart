@@ -1,0 +1,167 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  static const String adminUsername = 'admin327';
+  static const String adminPassword = 'admin@327';
+
+  User? get currentUser => _auth.currentUser;
+
+  bool isAdmin(String input, String password) {
+    return input.trim() == adminUsername && password == adminPassword;
+  }
+
+  // 1. Register Customer with City and Area
+  Future<String?> registerCustomer({
+    required String name,
+    required String email,
+    required String phone,
+    required String address,
+    required String city,
+    required String area,
+    required String password,
+  }) async {
+    try {
+      UserCredential credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      String uid = credential.user!.uid;
+
+      // 1. Save in users collection (for login & auth check)
+      await _firestore.collection('users').doc(uid).set({
+        'uid': uid,
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'address': address.trim(),
+        'city': city.trim(),
+        'area': area.trim(),
+        'role': 'customer',
+        'isBlocked': false,
+        'photoUrl': '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Save in dedicated customers collection
+      await _firestore.collection('customers').doc(uid).set({
+        'uid': uid,
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'address': address.trim(),
+        'city': city.trim(),
+        'area': area.trim(),
+        'isBlocked': false,
+        'photoUrl': '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.message ?? 'An error occurred during registration.';
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  // 2. Register Service Provider with City and Area
+  Future<String?> registerProvider({
+    required String name,
+    required String email,
+    required String phone,
+    required String city,
+    required String area,
+    required String experience,
+    required String category,
+    required String description,
+    required double startingPrice,
+    required String password,
+  }) async {
+    try {
+      UserCredential credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      String uid = credential.user!.uid;
+
+      await _firestore.collection('users').doc(uid).set({
+        'uid': uid,
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'city': city.trim(),
+        'area': area.trim(),
+        'role': 'provider',
+        'isBlocked': false,
+        'photoUrl': '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      await _firestore.collection('providers').doc(uid).set({
+        'uid': uid,
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'city': city.trim(),
+        'area': area.trim(),
+        'experience': experience.trim(),
+        'category': category.trim(),
+        'categories': [category.trim()],
+        'description': description.trim(),
+        'startingPrice': startingPrice,
+        'isVerified': false,
+        'rating': 0.0,
+        'totalReviews': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.message ?? 'An error occurred during registration.';
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  // 3. Login
+  Future<Map<String, dynamic>?> login({
+    required String email,
+    required String password,
+  }) async {
+    if (isAdmin(email, password)) {
+      return {'role': 'admin', 'name': 'Administrator'};
+    }
+
+    UserCredential credential = await _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+
+    String uid = credential.user!.uid;
+
+    DocumentSnapshot doc = await _firestore.collection('users').doc(uid).get();
+
+    if (!doc.exists) {
+      throw 'User account record not found in database.';
+    }
+
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+
+    if (data['isBlocked'] == true) {
+      await _auth.signOut();
+      throw 'Your account has been suspended by the administrator.';
+    }
+
+    return data;
+  }
+
+  Future<void> signOut() async {
+    await _auth.signOut();
+  }
+}
