@@ -129,12 +129,35 @@ class AuthService {
     }
   }
 
+  // Ensure Admin account is authenticated in Firebase Auth
+  Future<void> ensureAdminAuth() async {
+    final user = _auth.currentUser;
+    if (user != null && user.email == 'admin327@servicelink.com') return;
+
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: 'admin327@servicelink.com',
+        password: adminPassword,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'invalid-credential' || e.code == 'channel-error') {
+        try {
+          await _auth.createUserWithEmailAndPassword(
+            email: 'admin327@servicelink.com',
+            password: adminPassword,
+          );
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
   // 3. Login
   Future<Map<String, dynamic>?> login({
     required String email,
     required String password,
   }) async {
     if (isAdmin(email, password)) {
+      await ensureAdminAuth();
       return {'role': 'admin', 'name': 'Administrator'};
     }
 
@@ -163,5 +186,39 @@ class AuthService {
 
   Future<void> signOut() async {
     await _auth.signOut();
+  }
+
+  // Update Customer Profile
+  Future<void> updateCustomerProfile({
+    required String uid,
+    required String name,
+    required String phone,
+    required String address,
+    required String city,
+    required String area,
+    String? photoUrl,
+  }) async {
+    final updateData = <String, dynamic>{
+      'name': name.trim(),
+      'phone': phone.trim(),
+      'address': address.trim(),
+      'city': city.trim(),
+      'area': area.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (photoUrl != null) {
+      updateData['photoUrl'] = photoUrl;
+    }
+
+    final batch = _firestore.batch();
+    batch.update(_firestore.collection('users').doc(uid), updateData);
+    batch.update(_firestore.collection('customers').doc(uid), updateData);
+    await batch.commit();
+  }
+
+  // Stream current user profile data
+  Stream<DocumentSnapshot<Map<String, dynamic>>> getUserProfileStream(String uid) {
+    return _firestore.collection('users').doc(uid).snapshots();
   }
 }

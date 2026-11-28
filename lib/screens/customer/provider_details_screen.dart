@@ -5,6 +5,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
 import '../../services/chat_service.dart';
+import '../../services/complaint_service.dart';
+import '../../services/favorite_service.dart';
+import '../../services/review_service.dart';
 import '../auth/login_screen.dart';
 import '../chat/chat_screen.dart';
 import 'book_service_screen.dart';
@@ -30,6 +33,7 @@ class ProviderDetailsScreen extends StatelessWidget {
     final rating = (providerData['rating'] ?? 5.0).toDouble();
     final totalReviews = providerData['totalReviews'] ?? 0;
     final isVerified = providerData['isVerified'] == true;
+    final providerId = providerData['id'] ?? providerData['uid'] ?? '';
 
     // Same tag as the provider card on the home screen (avatar fly animation)
     final heroTag = 'provider_avatar_${providerData['id'] ?? providerData['uid'] ?? name}';
@@ -106,6 +110,149 @@ class ProviderDetailsScreen extends StatelessWidget {
       }
     }
 
+    void showReportDialog(BuildContext ctx) {
+      final user = authService.currentUser;
+      if (user == null) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(content: Text('Please login to file a report')),
+        );
+        return;
+      }
+
+      String selectedReason = 'Overcharging';
+      final detailsCtrl = TextEditingController();
+      bool isSubmitting = false;
+
+      final reasons = [
+        'Overcharging',
+        'Poor Service Quality',
+        'Unprofessional Behavior',
+        'Fake Profile Information',
+        'Did Not Show Up',
+        'Other',
+      ];
+
+      showDialog(
+        context: ctx,
+        builder: (dialogCtx) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                const Icon(Icons.report_problem_rounded, color: Colors.red, size: 26),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Report $name',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Select the primary issue:',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: selectedReason,
+                        isExpanded: true,
+                        items: reasons
+                            .map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontSize: 14))))
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) setDialogState(() => selectedReason = val);
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Additional details:',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: detailsCtrl,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText: 'Describe what happened...',
+                      hintStyle: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.all(12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+              ),
+              ElevatedButton(
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        setDialogState(() => isSubmitting = true);
+                        try {
+                          final providerId = providerData['id'] ?? providerData['uid'] ?? '';
+                          await ComplaintService().submitComplaint(
+                            reportedByUserId: user.uid,
+                            reportedByUserName: user.email ?? 'Customer',
+                            reportedUserRole: 'Customer',
+                            providerId: providerId,
+                            providerName: name,
+                            reason: selectedReason,
+                            details: detailsCtrl.text,
+                          );
+                          if (ctx.mounted) {
+                            Navigator.pop(dialogCtx);
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(
+                                content: Text('Complaint submitted to Admin for review.'),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          setDialogState(() => isSubmitting = false);
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(content: Text('Failed to submit: $e'), backgroundColor: AppColors.error),
+                            );
+                          }
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: isSubmitting
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Submit Report'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -121,10 +268,70 @@ class ProviderDetailsScreen extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
+          StreamBuilder<bool>(
+            stream: FavoriteService().isFavoriteStream(
+              customerId: authService.currentUser?.uid ?? '',
+              providerId: providerData['id'] ?? providerData['uid'] ?? '',
+            ),
+            builder: (context, snapshot) {
+              final isFav = snapshot.data ?? false;
+              return IconButton(
+                icon: Icon(
+                  isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: isFav ? Colors.red : Colors.white,
+                ),
+                tooltip: isFav ? 'Remove Favorite' : 'Save Provider',
+                onPressed: () async {
+                  final user = authService.currentUser;
+                  if (user == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Please login to save favorites')),
+                    );
+                    return;
+                  }
+                  final providerId = providerData['id'] ?? providerData['uid'] ?? '';
+                  final added = await FavoriteService().toggleFavorite(
+                    customerId: user.uid,
+                    providerId: providerId,
+                    providerData: providerData,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(added ? 'Saved to favorites!' : 'Removed from favorites'),
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                  }
+                },
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.chat_outlined),
             tooltip: 'Chat with Provider',
             onPressed: () => openChat(context),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            onSelected: (val) {
+              if (val == 'report') {
+                showReportDialog(context);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'report',
+                child: Row(
+                  children: [
+                    Icon(Icons.report_problem_outlined, color: Colors.red, size: 20),
+                    SizedBox(width: 10),
+                    Text('Report Provider', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -260,9 +467,18 @@ class ProviderDetailsScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: providerId.isNotEmpty
+            ? FirebaseFirestore.instance.collection('providers').doc(providerId).snapshots()
+            : null,
+        builder: (context, providerSnap) {
+          final liveData = providerSnap.data?.data() as Map<String, dynamic>?;
+          final liveRating = (liveData?['rating'] ?? rating).toDouble();
+          final liveTotalReviews = liveData?['totalReviews'] ?? totalReviews;
+
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Hero header: gradient, drifting bubbles, avatar that flies in from the card
@@ -361,7 +577,7 @@ class ProviderDetailsScreen extends StatelessWidget {
                                         const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
                                         const SizedBox(width: 4),
                                         Text(
-                                          '$rating ($totalReviews reviews)',
+                                          '${liveRating.toStringAsFixed(1)} ($liveTotalReviews reviews)',
                                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                                         ),
                                       ],
@@ -409,7 +625,7 @@ class ProviderDetailsScreen extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.star_rounded,
                             iconColor: Colors.amber,
-                            value: '$rating',
+                            value: liveRating.toStringAsFixed(1),
                             label: 'Rating',
                           ),
                         ),
@@ -418,7 +634,7 @@ class ProviderDetailsScreen extends StatelessWidget {
                           child: _buildStatCard(
                             icon: Icons.rate_review_outlined,
                             iconColor: AppColors.secondary,
-                            value: '$totalReviews',
+                            value: '$liveTotalReviews',
                             label: 'Reviews',
                           ),
                         ),
@@ -545,14 +761,136 @@ class ProviderDetailsScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 24),
+
+                  // Reviews & Ratings List
+                  FadeSlideIn(
+                    delayMs: 420,
+                    child: _sectionTitle('Customer Reviews & Ratings'),
+                  ),
+                  const SizedBox(height: 10),
+                  StreamBuilder<List<ReviewModel>>(
+                    stream: ReviewService().getProviderReviews(
+                      providerData['id'] ?? providerData['uid'] ?? '',
+                    ),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+                      }
+
+                      final reviews = snapshot.data ?? [];
+
+                      if (reviews.isEmpty) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: const Column(
+                            children: [
+                              Icon(Icons.rate_review_outlined, size: 36, color: AppColors.textSecondary),
+                              SizedBox(height: 8),
+                              Text(
+                                'No reviews yet',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Completed bookings will have ratings and reviews displayed here.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: reviews.length,
+                        separatorBuilder: (context, index) => const SizedBox(height: 10),
+                        itemBuilder: (context, idx) {
+                          final r = reviews[idx];
+                          final initial = r.customerName.isNotEmpty ? r.customerName[0].toUpperCase() : 'C';
+
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                                      child: Text(
+                                        initial,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            r.customerName,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                          ),
+                                          if (r.createdAt != null)
+                                            Text(
+                                              '${r.createdAt!.day}/${r.createdAt!.month}/${r.createdAt!.year}',
+                                              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Row(
+                                      children: List.generate(
+                                        5,
+                                        (i) => Icon(
+                                          i < r.rating.toInt() ? Icons.star_rounded : Icons.star_border_rounded,
+                                          color: Colors.amber,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (r.comment.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    r.comment,
+                                    style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, height: 1.4),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
+    },
+  ),
+);
+}
 
   Widget _sectionTitle(String text) {
     return Row(

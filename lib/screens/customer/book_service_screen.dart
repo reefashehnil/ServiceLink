@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
+import '../../services/coupon_service.dart';
 import 'customer_bookings_screen.dart';
 
 class BookServiceScreen extends StatefulWidget {
@@ -23,17 +24,23 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
   final _formKey = GlobalKey<FormState>();
   final _bookingService = BookingService();
   final _authService = AuthService();
+  final _couponService = CouponService();
 
   final _addressCtrl = TextEditingController();
   final _cityCtrl = TextEditingController();
   final _areaCtrl = TextEditingController();
   final _problemCtrl = TextEditingController();
+  final _couponCtrl = TextEditingController();
 
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   String _selectedTimeSlot = 'Morning (09:00 AM - 10:30 AM)';
   String _selectedCategory = '';
   bool _isEmergency = false;
   bool _isLoading = false;
+  bool _isApplyingCoupon = false;
+
+  String? _appliedCouponCode;
+  double _discountAmount = 0.0;
 
   String _customerName = '';
   String _customerPhone = '';
@@ -101,6 +108,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
     _cityCtrl.dispose();
     _areaCtrl.dispose();
     _problemCtrl.dispose();
+    _couponCtrl.dispose();
     super.dispose();
   }
 
@@ -116,6 +124,67 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
     }
   }
 
+  Future<void> _applyCoupon() async {
+    final code = _couponCtrl.text.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a coupon code')),
+      );
+      return;
+    }
+
+    final startingPrice = (widget.providerData['startingPrice'] ?? 0.0).toDouble();
+    setState(() => _isApplyingCoupon = true);
+
+    try {
+      final res = await _couponService.validateAndApplyCoupon(
+        code: code,
+        totalPrice: startingPrice,
+      );
+
+      if (!mounted) return;
+
+      if (res['isValid'] == true) {
+        setState(() {
+          _appliedCouponCode = res['code'];
+          _discountAmount = (res['discountAmount'] as num).toDouble();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['message'] ?? 'Coupon applied!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['message'] ?? 'Invalid coupon'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error applying coupon: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isApplyingCoupon = false);
+    }
+  }
+
+  void _removeCoupon() {
+    setState(() {
+      _appliedCouponCode = null;
+      _discountAmount = 0.0;
+      _couponCtrl.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Coupon removed')),
+    );
+  }
+
   Future<void> _handleConfirmBooking() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -128,6 +197,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
       final providerName = widget.providerData['name'] ?? 'Provider';
       final providerId = widget.providerData['id'] ?? widget.providerData['uid'] ?? '';
       final startingPrice = (widget.providerData['startingPrice'] ?? 0.0).toDouble();
+      final finalPrice = (startingPrice - _discountAmount).clamp(0.0, double.infinity);
       final dateStr = '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}';
 
       final bookingId = await _bookingService.createBooking(
@@ -144,7 +214,9 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
         area: _areaCtrl.text.trim(),
         problemDescription: _problemCtrl.text.trim(),
         isEmergency: _isEmergency,
-        totalPrice: startingPrice,
+        totalPrice: finalPrice,
+        couponCode: _appliedCouponCode,
+        discountAmount: _discountAmount,
       );
 
       if (!mounted) return;
@@ -185,14 +257,25 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
               ),
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  'Booking ID: ${bookingId.substring(0, 8).toUpperCase()}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.textPrimary),
+                child: Column(
+                  children: [
+                    Text(
+                      'Booking ID: ${bookingId.substring(0, 8).toUpperCase()}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.textPrimary),
+                    ),
+                    if (_appliedCouponCode != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Total: ৳${finalPrice.toStringAsFixed(0)} (৳${_discountAmount.toStringAsFixed(0)} saved with $_appliedCouponCode)',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: AppColors.success),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
@@ -436,10 +519,12 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
                           width: 22,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                         )
-                      : const Text(
-                          'Confirm & Send Request',
-                          key: ValueKey('label'),
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      : Text(
+                          _appliedCouponCode != null
+                              ? 'Confirm & Send (৳${(startingPrice - _discountAmount).clamp(0.0, double.infinity).toStringAsFixed(0)})'
+                              : 'Confirm & Send Request',
+                          key: ValueKey('label_$_appliedCouponCode'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                         ),
                 ),
               ),
@@ -817,6 +902,138 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
                     onChanged: (val) {
                       setState(() => _isEmergency = val);
                     },
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // Promo / Discount Coupon Section
+              FadeSlideIn(
+                delayMs: 240,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: _cardDecoration(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0D9488).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.local_offer_outlined, size: 16, color: Color(0xFF0D9488)),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Have a Promo / Coupon Code?',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (_appliedCouponCode == null)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _couponCtrl,
+                                textCapitalization: TextCapitalization.characters,
+                                decoration: _decoration(
+                                  label: 'Enter Coupon Code',
+                                  hint: 'e.g. SAVE20',
+                                  icon: Icons.tag,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton(
+                              onPressed: _isApplyingCoupon ? null : _applyCoupon,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0D9488),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: _isApplyingCoupon
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                  : const Text('Apply', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCCFBF1),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFF5EEAD4)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle, color: Color(0xFF0F766E), size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Coupon "$_appliedCouponCode" Applied!',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F766E)),
+                                    ),
+                                    Text(
+                                      'Saved ৳${_discountAmount.toStringAsFixed(0)} on this booking',
+                                      style: const TextStyle(fontSize: 11, color: Color(0xFF115E59)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.close, color: Color(0xFF0F766E), size: 18),
+                                tooltip: 'Remove Coupon',
+                                onPressed: _removeCoupon,
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      const SizedBox(height: 12),
+                      // Price Breakdown
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Base Service Price:', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                          Text('৳${startingPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      if (_appliedCouponCode != null) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Discount ($_appliedCouponCode):', style: const TextStyle(fontSize: 13, color: Color(0xFF0F766E))),
+                            Text('-৳${_discountAmount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Estimated Total:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                          Text(
+                            '৳${(startingPrice - _discountAmount).clamp(0.0, double.infinity).toStringAsFixed(0)}',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),

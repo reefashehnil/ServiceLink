@@ -16,6 +16,8 @@ class BookingModel {
   final String problemDescription;
   final bool isEmergency;
   final double totalPrice;
+  final String? couponCode;
+  final double discountAmount;
   final String status; // 'Pending', 'Accepted', 'Completed', 'Cancelled'
   final DateTime? createdAt;
 
@@ -35,6 +37,8 @@ class BookingModel {
     required this.problemDescription,
     required this.isEmergency,
     required this.totalPrice,
+    this.couponCode,
+    this.discountAmount = 0.0,
     required this.status,
     this.createdAt,
   });
@@ -58,6 +62,8 @@ class BookingModel {
       problemDescription: data['problemDescription'] ?? '',
       isEmergency: data['isEmergency'] ?? false,
       totalPrice: (data['totalPrice'] ?? 0.0).toDouble(),
+      couponCode: data['couponCode'],
+      discountAmount: (data['discountAmount'] ?? 0.0).toDouble(),
       status: data['status'] ?? 'Pending',
       createdAt: timestamp?.toDate(),
     );
@@ -83,6 +89,8 @@ class BookingService {
     required String problemDescription,
     required bool isEmergency,
     required double totalPrice,
+    String? couponCode,
+    double discountAmount = 0.0,
   }) async {
     final docRef = _firestore.collection('bookings').doc();
 
@@ -102,6 +110,8 @@ class BookingService {
       'problemDescription': problemDescription,
       'isEmergency': isEmergency,
       'totalPrice': totalPrice,
+      'couponCode': couponCode,
+      'discountAmount': discountAmount,
       'paymentMethod': 'Cash on Service',
       'status': 'Pending',
       'createdAt': FieldValue.serverTimestamp(),

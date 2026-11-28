@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'provider_details_screen.dart';
 import 'customer_bookings_screen.dart';
 import '../chat/chat_list_screen.dart';
 import 'nearby_providers_map_screen.dart';
+import 'profile_screen.dart';
 import 'package:servicelink/services/chat_service.dart';
 //streambuilder
 class CustomerHomeScreen extends StatefulWidget {
@@ -205,6 +207,40 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               );
             },
           ),
+          if (!isGuest)
+            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: _authService.getUserProfileStream(_authService.currentUser?.uid ?? ''),
+              builder: (context, snap) {
+                final photoUrl = snap.data?.data()?['photoUrl'] ?? '';
+                return IconButton(
+                  icon: photoUrl.isNotEmpty
+                      ? Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                          child: ClipOval(
+                            child: Image.memory(
+                              base64Decode(photoUrl),
+                              fit: BoxFit.cover,
+                              width: 30,
+                              height: 30,
+                            ),
+                          ),
+                        )
+                      : const Icon(Icons.person_outline_rounded, color: Colors.white),
+                  tooltip: 'My Profile',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                    );
+                  },
+                );
+              },
+            ),
           if (isGuest)
             Padding(
               padding: const EdgeInsets.only(right: 12.0),
@@ -227,15 +263,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   label: const Text('Login', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 ),
               ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.logout, color: Colors.white),
-              tooltip: 'Logout',
-              onPressed: () async {
-                await _authService.signOut();
-                setState(() {});
-              },
             ),
         ],
       ),

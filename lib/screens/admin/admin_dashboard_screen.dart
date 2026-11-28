@@ -1,10 +1,13 @@
 import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/category_service.dart';
 import '../../services/admin_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/complaint_service.dart';
+import '../../services/coupon_service.dart';
 import '../../widgets/printable_memo_dialog.dart';
 import '../auth/login_screen.dart';
 
@@ -98,10 +101,19 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _currentTabIndex = 0;
+  String _complaintFilter = 'All';
 
   final CategoryService _categoryService = CategoryService();
   final AdminService _adminService = AdminService();
   final AuthService _authService = AuthService();
+  final CouponService _couponService = CouponService();
+  final ComplaintService _complaintService = ComplaintService();
+
+  @override
+  void initState() {
+    super.initState();
+    _authService.ensureAdminAuth();
+  }
 
   IconData _getAutomaticIcon(String categoryName) {
     final lower = categoryName.toLowerCase();
@@ -855,8 +867,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   area: area,
                                 ),
                               );
-                              // Now safe to sign out — memo has been seen
-                              await _authService.signOut();
+                              // Re-authenticate Admin session
+                              await _authService.ensureAdminAuth();
                             }
                           } catch (e) {
                             setDialogState(() => isSubmitting = false);
@@ -1095,7 +1107,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   area: area,
                                 ),
                               );
-                              await _authService.signOut();
+                              // Re-authenticate Admin session
+                              await _authService.ensureAdminAuth();
                             }
                           } catch (e) {
                             setDialogState(() => isSubmitting = false);
@@ -1199,6 +1212,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             selectedIcon: Icon(Icons.people, color: AppColors.primary),
             label: 'Customers',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.local_offer_outlined, color: AppColors.textSecondary),
+            selectedIcon: Icon(Icons.local_offer, color: AppColors.primary),
+            label: 'Coupons',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.report_problem_outlined, color: AppColors.textSecondary),
+            selectedIcon: Icon(Icons.report_problem, color: Colors.red),
+            label: 'Reports',
+          ),
         ],
       ),
       body: StreamBuilder<List<CategoryModel>>(
@@ -1211,8 +1234,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             tab = _buildCategoriesTab(categories);
           } else if (_currentTabIndex == 1) {
             tab = _buildProvidersTab(categories);
-          } else {
+          } else if (_currentTabIndex == 2) {
             tab = _buildCustomersTab();
+          } else if (_currentTabIndex == 3) {
+            tab = _buildCouponsTab();
+          } else {
+            tab = _buildComplaintsTab();
           }
 
           return AnimatedSwitcher(
@@ -1771,6 +1798,699 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           );
         },
       ),
+    );
+  }
+
+  // ==================== TAB 4: COUPONS & PROMO CODES ====================
+
+  void _showCouponDialog() {
+    final codeCtrl = TextEditingController();
+    final discountCtrl = TextEditingController(text: '15');
+    final maxDiscountCtrl = TextEditingController(text: '200');
+    final minOrderCtrl = TextEditingController(text: '500');
+    DateTime selectedExpiry = DateTime.now().add(const Duration(days: 30));
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
+            final dateStr = '${selectedExpiry.day}/${selectedExpiry.month}/${selectedExpiry.year}';
+
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: _dialogInset,
+              titlePadding: _titlePad,
+              contentPadding: _contentPad,
+              actionsPadding: _actionsPad,
+              shape: _dialogShape,
+              title: _dialogTitle(Icons.local_offer_rounded, 'Create Promo Coupon'),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: codeCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: _deco(
+                          'Coupon Code',
+                          hint: 'e.g. SAVE20, WELCOME50',
+                          icon: Icons.tag,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: discountCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: _deco('Discount (%)', hint: '15', icon: Icons.percent),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: maxDiscountCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: _deco('Max Discount (৳)', hint: '200'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: minOrderCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: _deco('Min Booking Price (৳)', hint: '500', icon: Icons.payments_outlined),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: dialogCtx,
+                            initialDate: selectedExpiry,
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime.now().add(const Duration(days: 365)),
+                          );
+                          if (picked != null) {
+                            setDialogState(() => selectedExpiry = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: _kLine),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.primary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Expiry Date', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                    Text(dateStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.edit_calendar, size: 18, color: AppColors.primary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.pop(dialogCtx),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final code = codeCtrl.text.trim().toUpperCase();
+                          final discount = double.tryParse(discountCtrl.text.trim()) ?? 0.0;
+                          final maxDisc = double.tryParse(maxDiscountCtrl.text.trim()) ?? 0.0;
+                          final minOrder = double.tryParse(minOrderCtrl.text.trim()) ?? 0.0;
+
+                          if (code.isEmpty) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(content: Text('Please enter a coupon code')),
+                            );
+                            return;
+                          }
+                          if (discount <= 0 || discount > 100) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(content: Text('Discount must be between 1% and 100%')),
+                            );
+                            return;
+                          }
+
+                          setDialogState(() => isSubmitting = true);
+                          try {
+                            await _couponService.createCoupon(
+                              code: code,
+                              discountPercent: discount,
+                              maxDiscount: maxDisc,
+                              minOrderAmount: minOrder,
+                              expiryDate: selectedExpiry,
+                            );
+                            if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(content: Text('Coupon "$code" created successfully!')),
+                              );
+                            }
+                          } catch (e) {
+                            setDialogState(() => isSubmitting = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(content: Text('Error creating coupon: $e'), backgroundColor: AppColors.error),
+                              );
+                            }
+                          }
+                        },
+                  style: _primaryBtn,
+                  child: isSubmitting
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text('Create Coupon'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildCouponsTab() {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
+        elevation: 4,
+        onPressed: _showCouponDialog,
+        backgroundColor: const Color(0xFF0D9488),
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text('Create Coupon', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      ),
+      body: StreamBuilder<List<CouponModel>>(
+        stream: _couponService.getCouponsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const _SkeletonList(count: 4, height: 120, radius: 20, padding: EdgeInsets.all(16));
+          }
+          if (snapshot.hasError) {
+            return _ErrorBox('Error loading coupons: ${snapshot.error}');
+          }
+
+          final coupons = snapshot.data ?? [];
+          final activeCount = coupons.where((c) => c.isActive).length;
+
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _statBanner(
+                  icon: Icons.local_offer_rounded,
+                  label: 'Active Promo Coupons',
+                  count: activeCount,
+                  colors: const [Color(0xFF0D9488), Color(0xFF14B8A6)],
+                ),
+                const SizedBox(height: 16),
+                if (coupons.isEmpty)
+                  const _EmptyBox(
+                    icon: Icons.local_offer_outlined,
+                    title: 'No promo coupons created yet.',
+                    message: 'Tap "Create Coupon" to provide discounts for users at checkout.',
+                  )
+                else
+                  ListView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    shrinkWrap: true,
+                    itemCount: coupons.length,
+                    itemBuilder: (context, index) {
+                      final c = coupons[index];
+                      final isExpired = c.expiryDate != null && c.expiryDate!.isBefore(DateTime.now());
+                      final expiryStr = c.expiryDate != null
+                          ? '${c.expiryDate!.day}/${c.expiryDate!.month}/${c.expiryDate!.year}'
+                          : 'No Expiry';
+
+                      return _FadeIn(
+                        key: ValueKey(c.id),
+                        delayMs: math.min(index * 50, 350),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isExpired
+                                  ? Colors.red.shade200
+                                  : (c.isActive ? const Color(0xFF99F6E4) : _kLine),
+                            ),
+                            boxShadow: _kCardShadow,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      gradient: c.isActive
+                                          ? const LinearGradient(
+                                              colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            )
+                                          : _kDarkGradient,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.confirmation_number_outlined, size: 16, color: Colors.white),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          c.code,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                            letterSpacing: 1.1,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    icon: const Icon(Icons.copy, size: 16, color: AppColors.textSecondary),
+                                    tooltip: 'Copy Code',
+                                    onPressed: () {
+                                      Clipboard.setData(ClipboardData(text: c.code));
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Copied "${c.code}" to clipboard')),
+                                      );
+                                    },
+                                  ),
+                                  const Spacer(),
+                                  Switch.adaptive(
+                                    value: c.isActive,
+                                    activeThumbColor: const Color(0xFF0D9488),
+                                    onChanged: (val) async {
+                                      await _couponService.toggleCouponStatus(c.code, c.isActive);
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: AppColors.error, size: 20),
+                                    tooltip: 'Delete Coupon',
+                                    onPressed: () {
+                                      _confirmDelete(
+                                        title: 'Delete Coupon?',
+                                        message: 'Are you sure you want to permanently remove coupon "${c.code}"?',
+                                        onConfirm: () async {
+                                          await _couponService.deleteCoupon(c.code);
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  _pill(
+                                    '${c.discountPercent.toStringAsFixed(0)}% OFF',
+                                    const Color(0xFF0F766E),
+                                    const Color(0xFFCCFBF1),
+                                  ),
+                                  _pill(
+                                    c.maxDiscount > 0 ? 'Max ৳${c.maxDiscount.toStringAsFixed(0)}' : 'No Max Limit',
+                                    AppColors.primary,
+                                    AppColors.primary.withValues(alpha: 0.1),
+                                  ),
+                                  _pill(
+                                    'Min ৳${c.minOrderAmount.toStringAsFixed(0)}',
+                                    const Color(0xFF475569),
+                                    const Color(0xFFF1F5F9),
+                                  ),
+                                  if (isExpired)
+                                    _pill('Expired', Colors.red.shade800, Colors.red.shade100)
+                                  else
+                                    _pill('Valid till $expiryStr', Colors.green.shade800, Colors.green.shade100),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                const SizedBox(height: 80),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // ==================== TAB 5: COMPLAINTS & REPORTS ====================
+
+  void _showComplaintStatusSheet(Map<String, dynamic> complaint) {
+    final complaintId = complaint['id'] ?? '';
+    final currentStatus = complaint['status'] ?? 'Pending';
+    final providerId = complaint['providerId'] ?? '';
+    final providerName = complaint['providerName'] ?? 'Provider';
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: _kLine, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Resolve or Update Complaint',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Current status: $currentStatus',
+                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.check_circle_outline, color: Colors.green),
+                  title: const Text('Mark as Resolved', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Issue has been investigated and resolved with the user.'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _complaintService.updateComplaintStatus(complaintId, 'Resolved');
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Complaint marked as Resolved')),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.visibility_outlined, color: Colors.blue),
+                  title: const Text('Mark as Reviewed', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Under review by administration.'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _complaintService.updateComplaintStatus(complaintId, 'Reviewed');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.cancel_outlined, color: Colors.grey),
+                  title: const Text('Dismiss Complaint', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Deemed invalid or no action required.'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _complaintService.updateComplaintStatus(complaintId, 'Dismissed');
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.block, color: AppColors.error),
+                  title: Text(
+                    'Block Provider ($providerName)',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error),
+                  ),
+                  subtitle: const Text('Suspend this provider from offering services immediately.'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _confirmDelete(
+                      title: 'Block Provider?',
+                      message: 'Are you sure you want to suspend/block $providerName from ServiceLink?',
+                      onConfirm: () async {
+                        if (providerId.isNotEmpty) {
+                          await _adminService.toggleBlockStatus(providerId, false);
+                          await _complaintService.updateComplaintStatus(complaintId, 'Resolved');
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('$providerName has been blocked.')),
+                            );
+                          }
+                        }
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildComplaintsTab() {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _complaintService.getComplaintsStream(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const _SkeletonList(count: 4, height: 160, radius: 20, padding: EdgeInsets.all(16));
+        }
+        if (snapshot.hasError) {
+          return _ErrorBox('Error loading reports: ${snapshot.error}');
+        }
+
+        final allComplaints = snapshot.data ?? [];
+        final pendingCount = allComplaints.where((c) => (c['status'] ?? 'Pending') == 'Pending').length;
+
+        final filtered = allComplaints.where((c) {
+          if (_complaintFilter == 'All') return true;
+          return (c['status'] ?? 'Pending') == _complaintFilter;
+        }).toList();
+
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _statBanner(
+                icon: Icons.report_problem_rounded,
+                label: 'Pending Complaints',
+                count: pendingCount,
+                colors: const [Color(0xFFE11D48), Color(0xFFF43F5E)],
+              ),
+              const SizedBox(height: 16),
+
+              // Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: ['All', 'Pending', 'Reviewed', 'Resolved'].map((filter) {
+                    final isSelected = _complaintFilter == filter;
+                    final count = filter == 'All'
+                        ? allComplaints.length
+                        : allComplaints.where((c) => (c['status'] ?? 'Pending') == filter).length;
+
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text('$filter ($count)'),
+                        selected: isSelected,
+                        selectedColor: const Color(0xFFE11D48).withValues(alpha: 0.12),
+                        labelStyle: TextStyle(
+                          color: isSelected ? const Color(0xFFE11D48) : AppColors.textSecondary,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontSize: 12,
+                        ),
+                        side: BorderSide(
+                          color: isSelected ? const Color(0xFFE11D48) : _kLine,
+                        ),
+                        backgroundColor: Colors.white,
+                        onSelected: (val) {
+                          if (val) setState(() => _complaintFilter = filter);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (filtered.isEmpty)
+                _EmptyBox(
+                  icon: Icons.assignment_turned_in_outlined,
+                  title: 'No complaints under "$_complaintFilter"',
+                  message: 'Any complaints submitted by customers will be displayed here for administrative action.',
+                )
+              else
+                ListView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  shrinkWrap: true,
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final item = filtered[index];
+                    final reporterName = item['reportedByUserName'] ?? 'Customer';
+                    final providerName = item['providerName'] ?? 'Provider';
+                    final reason = item['reason'] ?? 'Service Issue';
+                    final details = item['details'] ?? 'No additional details provided.';
+                    final status = item['status'] ?? 'Pending';
+                    final createdAt = (item['createdAt'] as Timestamp?)?.toDate();
+                    final dateStr = createdAt != null
+                        ? '${createdAt.day}/${createdAt.month}/${createdAt.year}'
+                        : 'Recent';
+
+                    Color statusColor;
+                    Color statusBg;
+                    if (status == 'Resolved') {
+                      statusColor = Colors.green.shade800;
+                      statusBg = Colors.green.shade100;
+                    } else if (status == 'Reviewed') {
+                      statusColor = Colors.blue.shade800;
+                      statusBg = Colors.blue.shade100;
+                    } else if (status == 'Dismissed') {
+                      statusColor = Colors.grey.shade700;
+                      statusBg = Colors.grey.shade200;
+                    } else {
+                      statusColor = Colors.amber.shade900;
+                      statusBg = Colors.amber.shade100;
+                    }
+
+                    return _FadeIn(
+                      key: ValueKey(item['id'] ?? index),
+                      delayMs: math.min(index * 50, 350),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: status == 'Pending' ? Colors.red.shade200 : _kLine,
+                          ),
+                          boxShadow: _kCardShadow,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.shade50,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFE11D48)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Reported by $reporterName',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                      Text(
+                                        dateStr,
+                                        style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _pill(status, statusColor, statusBg),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.handyman_outlined, size: 16, color: AppColors.primary),
+                                  const SizedBox(width: 6),
+                                  const Text('Against Provider: ', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                  Expanded(
+                                    child: Text(
+                                      providerName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.red.shade200),
+                                  ),
+                                  child: Text(
+                                    'Reason: $reason',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.red.shade900),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              details,
+                              style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, height: 1.4),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => _showComplaintStatusSheet(item),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.primary,
+                                    side: const BorderSide(color: AppColors.primary),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  ),
+                                  icon: const Icon(Icons.tune, size: 16),
+                                  label: const Text('Take Action / Resolve', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  ),
+                const SizedBox(height: 80),
+            ],
+          ),
+        );
+      },
     );
   }
 }

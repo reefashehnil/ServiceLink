@@ -5,6 +5,7 @@ import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
 import '../../services/chat_service.dart';
+import '../../services/review_service.dart';
 import '../chat/chat_screen.dart';
 
 class CustomerBookingsScreen extends StatelessWidget {
@@ -36,6 +37,129 @@ class CustomerBookingsScreen extends StatelessWidget {
       default:
         return Colors.amber.shade50;
     }
+  }
+
+  void _showReviewDialog(BuildContext context, BookingModel booking) {
+    double selectedRating = 5.0;
+    final commentCtrl = TextEditingController();
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.star_rate_rounded, color: Colors.amber, size: 28),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Review ${booking.providerName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'How was your experience with this service?',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              // 5 Star interactive row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final starVal = index + 1.0;
+                  return IconButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    constraints: const BoxConstraints(),
+                    icon: Icon(
+                      starVal <= selectedRating ? Icons.star_rounded : Icons.star_border_rounded,
+                      color: Colors.amber,
+                      size: 34,
+                    ),
+                    onPressed: () => setDialogState(() => selectedRating = starVal),
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${selectedRating.toInt()} / 5 Stars',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'Write a few words about the quality of service...',
+                  hintStyle: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            ElevatedButton(
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      setDialogState(() => isSubmitting = true);
+                      try {
+                        await ReviewService().submitReview(
+                          bookingId: booking.id,
+                          customerId: booking.customerId,
+                          customerName: booking.customerName,
+                          providerId: booking.providerId,
+                          rating: selectedRating,
+                          comment: commentCtrl.text,
+                        );
+                        if (context.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Thank you! Review submitted successfully.'),
+                              backgroundColor: AppColors.success,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setDialogState(() => isSubmitting = false);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed to submit review: $e'), backgroundColor: AppColors.error),
+                          );
+                        }
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: isSubmitting
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  : const Text('Submit Review'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // Display-only: icon that matches each status
@@ -539,6 +663,40 @@ class CustomerBookingsScreen extends StatelessWidget {
                                               },
                                               icon: const Icon(Icons.cancel_outlined, size: 15, color: AppColors.error),
                                               label: const Text('Cancel', style: TextStyle(color: AppColors.error, fontSize: 12)),
+                                            ),
+                                          ],
+                                          if (b.status.toLowerCase() == 'completed') ...[
+                                            const SizedBox(width: 8),
+                                            StreamBuilder<bool>(
+                                              stream: ReviewService().isBookingReviewedStream(b.id),
+                                              builder: (context, revSnap) {
+                                                final hasReviewed = revSnap.data ?? false;
+                                                return PressScale(
+                                                  child: ElevatedButton.icon(
+                                                    onPressed: hasReviewed
+                                                        ? null
+                                                        : () => _showReviewDialog(context, b),
+                                                    style: ElevatedButton.styleFrom(
+                                                      backgroundColor: Colors.amber.shade700,
+                                                      foregroundColor: Colors.white,
+                                                      disabledBackgroundColor: Colors.grey.shade300,
+                                                      disabledForegroundColor: Colors.grey.shade600,
+                                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                                      elevation: 0,
+                                                    ),
+                                                    icon: Icon(
+                                                      hasReviewed ? Icons.check_circle : Icons.star_rate_rounded,
+                                                      size: 15,
+                                                      color: hasReviewed ? Colors.grey.shade600 : Colors.white,
+                                                    ),
+                                                    label: Text(
+                                                      hasReviewed ? 'Reviewed' : 'Review',
+                                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                                    ),
+                                                  ),
+                                                );
+                                              },
                                             ),
                                           ],
                                         ],
