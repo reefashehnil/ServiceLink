@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -580,6 +581,106 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
+        ],
+      ),
+    );
+  }
+
+  void _showDocumentPreviewDialog(
+    String title,
+    String imageUrl, {
+    String? providerId,
+    bool? isVerified,
+    String? providerName,
+  }) {
+    Widget imageWidget;
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      imageWidget = Image.network(
+        imageUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Failed to load image', style: TextStyle(color: Colors.red)),
+          ),
+        ),
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
+        },
+      );
+    } else {
+      try {
+        final cleanBase64 = imageUrl.contains(',') ? imageUrl.split(',').last : imageUrl;
+        imageWidget = Image.memory(
+          base64Decode(cleanBase64),
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('Failed to load image', style: TextStyle(color: Colors.red)),
+            ),
+          ),
+        );
+      } catch (e) {
+        imageWidget = const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Invalid image format', style: TextStyle(color: Colors.red)),
+          ),
+        );
+      }
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.verified_user_outlined, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+          ],
+        ),
+        content: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            constraints: const BoxConstraints(maxHeight: 380),
+            color: Colors.grey.shade100,
+            child: imageWidget,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close', style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          if (providerId != null && isVerified != null)
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isVerified ? Colors.orange.shade700 : Colors.green.shade600,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: Icon(isVerified ? Icons.cancel_outlined : Icons.verified, size: 16),
+              label: Text(isVerified ? 'Revoke Verification' : 'Verify & Approve Provider'),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _adminService.toggleProviderVerification(providerId, isVerified);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(isVerified
+                          ? 'Verification revoked for ${providerName ?? "provider"}'
+                          : '${providerName ?? "Provider"} verified and approved!'),
+                      backgroundColor: isVerified ? Colors.orange : AppColors.success,
+                    ),
+                  );
+                }
+              },
+            ),
         ],
       ),
     );
@@ -1595,9 +1696,117 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   color: const Color(0xFFF8FAFC),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: Text(
-                                  'Starting Price: ৳${p['startingPrice'] ?? 0} • Exp: ${p['experience'] ?? "N/A"}',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Starting Price: ৳${p['startingPrice'] ?? 0} • Exp: ${p['experience'] ?? "N/A"}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    // Verification Documents Row (Always visible)
+                                    Row(
+                                      children: [
+                                        if (p['nidDocumentUrl'] != null && (p['nidDocumentUrl'] as String).isNotEmpty)
+                                          InkWell(
+                                            onTap: () => _showDocumentPreviewDialog(
+                                              'NID Document - ${p['name'] ?? "Provider"}',
+                                              p['nidDocumentUrl'],
+                                              providerId: p['id'],
+                                              isVerified: isVerified,
+                                              providerName: p['name'],
+                                            ),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: Colors.blue.shade600,
+                                                borderRadius: BorderRadius.circular(8),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: Colors.blue.withValues(alpha: 0.3),
+                                                    blurRadius: 4,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: const Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.badge, size: 13, color: Colors.white),
+                                                  SizedBox(width: 4),
+                                                  Text('View NID', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey.shade200,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.badge_outlined, size: 12, color: Colors.grey),
+                                                SizedBox(width: 3),
+                                                Text('NID: Not uploaded', style: TextStyle(fontSize: 10, color: Colors.black54, fontWeight: FontWeight.w500)),
+                                              ],
+                                            ),
+                                          ),
+                                        const SizedBox(width: 8),
+                                        if (p['certificateDocumentUrl'] != null && (p['certificateDocumentUrl'] as String).isNotEmpty)
+                                          InkWell(
+                                            onTap: () => _showDocumentPreviewDialog(
+                                              'Skill Certificate - ${p['name'] ?? "Provider"}',
+                                              p['certificateDocumentUrl'],
+                                              providerId: p['id'],
+                                              isVerified: isVerified,
+                                              providerName: p['name'],
+                                            ),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: Colors.teal.shade600,
+                                                borderRadius: BorderRadius.circular(8),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: Colors.teal.withValues(alpha: 0.3),
+                                                    blurRadius: 4,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: const Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.workspace_premium, size: 13, color: Colors.white),
+                                                  SizedBox(width: 4),
+                                                  Text('View Certificate', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey.shade200,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.workspace_premium_outlined, size: 12, color: Colors.grey),
+                                                SizedBox(width: 3),
+                                                Text('Cert: None', style: TextStyle(fontSize: 10, color: Colors.black54, fontWeight: FontWeight.w500)),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -1625,17 +1834,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       );
                                     },
                                   ),
-                                  OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: isVerified ? AppColors.error : AppColors.primary,
-                                      side: BorderSide(color: isVerified ? AppColors.error : AppColors.primary),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  if (!isVerified)
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.green.shade600,
+                                        foregroundColor: Colors.white,
+                                        elevation: 2,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      ),
+                                      icon: const Icon(Icons.verified, size: 16),
+                                      label: const Text('Verify & Approve', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                      onPressed: () async {
+                                        await _adminService.toggleProviderVerification(p['id'], isVerified);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('${p['name'] ?? "Provider"} verified successfully!'),
+                                              backgroundColor: AppColors.success,
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    )
+                                  else
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.green.shade800,
+                                        side: BorderSide(color: Colors.green.shade400),
+                                        backgroundColor: Colors.green.shade50,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      ),
+                                      icon: const Icon(Icons.check_circle, size: 15, color: Colors.green),
+                                      label: const Text('Verified (Tap to Revoke)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                      onPressed: () async {
+                                        await _adminService.toggleProviderVerification(p['id'], isVerified);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Verification revoked for ${p['name'] ?? "Provider"}'),
+                                              backgroundColor: Colors.orange,
+                                            ),
+                                          );
+                                        }
+                                      },
                                     ),
-                                    onPressed: () async {
-                                      await _adminService.toggleProviderVerification(p['id'], isVerified);
-                                    },
-                                    child: Text(isVerified ? 'Revoke Verification' : 'Verify & Approve'),
-                                  ),
                                 ],
                               ),
                             ],

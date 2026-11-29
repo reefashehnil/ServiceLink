@@ -9,6 +9,8 @@ class ReviewModel {
   final double rating;
   final String comment;
   final DateTime? createdAt;
+  final String? reply;
+  final DateTime? repliedAt;
 
   ReviewModel({
     required this.id,
@@ -19,6 +21,8 @@ class ReviewModel {
     required this.rating,
     required this.comment,
     this.createdAt,
+    this.reply,
+    this.repliedAt,
   });
 
   factory ReviewModel.fromFirestore(DocumentSnapshot doc) {
@@ -32,6 +36,8 @@ class ReviewModel {
       rating: (data['rating'] ?? 5.0).toDouble(),
       comment: data['comment'] ?? '',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+      reply: data['reply'],
+      repliedAt: (data['repliedAt'] as Timestamp?)?.toDate(),
     );
   }
 }
@@ -110,5 +116,24 @@ class ReviewService {
   // Check if a booking was already reviewed
   Stream<bool> isBookingReviewedStream(String bookingId) {
     return _firestore.collection('reviews').doc(bookingId).snapshots().map((doc) => doc.exists);
+  }
+
+  // Provider reply to a review
+  Future<void> replyToReview({
+    required String reviewId,
+    required String reply,
+  }) async {
+    await _firestore.collection('reviews').doc(reviewId).update({
+      'reply': reply.trim(),
+      'repliedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Delete/clear provider reply
+  Future<void> deleteReviewReply(String reviewId) async {
+    await _firestore.collection('reviews').doc(reviewId).update({
+      'reply': FieldValue.delete(),
+      'repliedAt': FieldValue.delete(),
+    });
   }
 }

@@ -7,7 +7,7 @@ import '../../services/auth_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/complaint_service.dart';
 import '../../services/favorite_service.dart';
-import '../../services/review_service.dart';
+import 'package:servicelink/services/review_service.dart';
 import '../auth/login_screen.dart';
 import '../chat/chat_screen.dart';
 import 'book_service_screen.dart';
@@ -697,6 +697,72 @@ class ProviderDetailsScreen extends StatelessWidget {
                     ],
                   ),
 
+                  // Individual Custom Services List
+                  Builder(
+                    builder: (context) {
+                      final customServices = (liveData?['services'] as List<dynamic>?) ??
+                          (providerData['services'] as List<dynamic>?) ??
+                          [];
+                      if (customServices.isEmpty) return const SizedBox.shrink();
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 16),
+                          ...customServices.map((item) {
+                            final s = Map<String, dynamic>.from(item);
+                            final sName = s['name'] ?? '';
+                            final sPrice = (s['price'] ?? 0.0).toDouble();
+                            final sDesc = s['description'] ?? '';
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(Icons.handyman_outlined, size: 18, color: AppColors.primary),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(sName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                        if (sDesc.isNotEmpty)
+                                          Text(
+                                            sDesc,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '৳${sPrice.toStringAsFixed(0)}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                      );
+                    },
+                  ),
+
                   const SizedBox(height: 24),
 
                   // Service description card
@@ -870,6 +936,38 @@ class ProviderDetailsScreen extends StatelessWidget {
                                   Text(
                                     r.comment,
                                     style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, height: 1.4),
+                                  ),
+                                ],
+                                if (r.reply != null && r.reply!.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.05),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Row(
+                                          children: [
+                                            Icon(Icons.reply_rounded, size: 14, color: AppColors.primary),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Provider Response',
+                                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: AppColors.primary),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          r.reply!,
+                                          style: const TextStyle(fontSize: 12, color: AppColors.textPrimary, height: 1.3),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ],
