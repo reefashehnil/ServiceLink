@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../services/category_service.dart';
 import '../../services/admin_service.dart';
 import '../../services/auth_service.dart';
@@ -1247,7 +1248,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
@@ -1278,6 +1279,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ],
         ),
         actions: [
+          const DarkModeToggleButton(color: Colors.white),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
@@ -1292,9 +1294,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentTabIndex,
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.card(context),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+        indicatorColor: AppColors.primary.withValues(alpha: 0.16),
         elevation: 8,
         onDestinationSelected: (index) => setState(() => _currentTabIndex = index),
         destinations: const [

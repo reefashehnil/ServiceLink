@@ -316,7 +316,7 @@ class CustomerBookingsScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         title: const Text('My Bookings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: AppColors.primary,
@@ -349,21 +349,21 @@ class CustomerBookingsScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: AppColors.primary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.calendar_today_outlined, size: 52, color: AppColors.primary),
+                        child: Icon(Icons.calendar_today_outlined, size: 52, color: AppColors.accentTextOf(context)),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
+                      Text(
                         'No Bookings Yet',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimaryOf(context)),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Browse our service providers on the home screen and book your first service appointment!',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                        style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 13),
                       ),
                     ],
                   ),
@@ -433,9 +433,9 @@ class CustomerBookingsScreen extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 14),
                         clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.card(context),
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: AppColors.borderOf(context)),
                           boxShadow: [
                             BoxShadow(
                               color: AppColors.primary.withValues(alpha: 0.06),

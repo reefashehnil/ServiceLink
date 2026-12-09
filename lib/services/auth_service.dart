@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'notification_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -184,7 +185,32 @@ class AuthService {
     return data;
   }
 
+  // 4. Forgot / Reset Password (Firebase Auth email reset link)
+  Future<void> sendPasswordResetEmail(String email) async {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || !trimmed.contains('@')) {
+      throw 'Please enter a valid email address.';
+    }
+    try {
+      await _auth.sendPasswordResetEmail(email: trimmed);
+    } on FirebaseAuthException catch (e) {
+      switch (e.code) {
+        case 'invalid-email':
+          throw 'That email address is not valid.';
+        case 'user-not-found':
+          throw 'No account found with that email address.';
+        case 'too-many-requests':
+          throw 'Too many requests. Please wait a few minutes and try again.';
+        case 'network-request-failed':
+          throw 'Network error. Please check your internet connection.';
+        default:
+          throw e.message ?? 'Could not send password reset email.';
+      }
+    }
+  }
+
   Future<void> signOut() async {
+    await NotificationService.instance.stopUserListeners();
     await _auth.signOut();
   }
 

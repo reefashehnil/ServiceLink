@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
 import '../../services/chat_service.dart';
+import '../../services/notification_service.dart';
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -41,11 +42,15 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    NotificationService.instance.activeChatId = widget.chatId;
     _markAsRead();
   }
 
   @override
   void dispose() {
+    if (NotificationService.instance.activeChatId == widget.chatId) {
+      NotificationService.instance.activeChatId = null;
+    }
     _msgController.dispose();
     super.dispose();
   }
@@ -150,9 +155,10 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final currentUserId = _authService.currentUser?.uid ?? '';
+    final isDark = AppColors.isDark(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -201,9 +207,11 @@ class _ChatScreenState extends State<ChatScreen> {
           // Messages Stream
           Expanded(
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFFF1F5F9), Color(0xFFE6F0F7)],
+                  colors: isDark
+                      ? const [AppColors.darkBackground, Color(0xFF0F1A2E)]
+                      : const [Color(0xFFF1F5F9), Color(0xFFE6F0F7)],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
@@ -295,7 +303,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
                             gradient: isMe ? AppGradients.banner : null,
-                            color: isMe ? null : Colors.white,
+                            color: isMe ? null : AppColors.card(context),
                             borderRadius: BorderRadius.only(
                               topLeft: const Radius.circular(18),
                               topRight: const Radius.circular(18),
@@ -316,7 +324,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               Text(
                                 msg['text'] ?? '',
                                 style: TextStyle(
-                                  color: isMe ? Colors.white : AppColors.textPrimary,
+                                  color: isMe ? Colors.white : AppColors.textPrimaryOf(context),
                                   fontSize: 14,
                                   height: 1.3,
                                 ),
@@ -329,7 +337,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     time,
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: isMe ? Colors.white70 : AppColors.textSecondary,
+                                      color: isMe ? Colors.white70 : AppColors.textSecondaryOf(context),
                                     ),
                                   ),
                                   if (isMe) ...[
@@ -371,7 +379,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.card(context),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               boxShadow: [
                 BoxShadow(
@@ -387,20 +395,25 @@ class _ChatScreenState extends State<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _msgController,
+                      style: TextStyle(color: AppColors.textPrimaryOf(context)),
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
                         hintText: 'Type a message...',
-                        hintStyle: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                        hintStyle: TextStyle(fontSize: 14, color: AppColors.textSecondaryOf(context)),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                         filled: true,
-                        fillColor: const Color(0xFFF3F4F6),
+                        fillColor: AppColors.inputFill(context),
                         border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(26),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(26),
                           borderSide: BorderSide.none,
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(26),
-                          borderSide: BorderSide(color: AppColors.primary.withValues(alpha: 0.5), width: 1.2),
+                          borderSide: BorderSide(color: AppColors.accentTextOf(context).withValues(alpha: 0.6), width: 1.2),
                         ),
                       ),
                       onSubmitted: (_) => _handleSend(),

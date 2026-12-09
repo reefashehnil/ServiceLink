@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 import '../auth/login_screen.dart';
 import 'customer_bookings_screen.dart';
 import 'edit_profile_screen.dart';
@@ -12,25 +14,80 @@ import 'favorites_screen.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _sendPasswordReset(BuildContext context, AuthService authService, String email) async {
+    if (email.trim().isEmpty) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Reset Password'),
+        content: Text('Send a password reset link to $email?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Send Link'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !context.mounted) return;
+
+    try {
+      await authService.sendPasswordResetEmail(email);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Password reset link sent to $email (check Spam if not in Inbox).'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authService = AuthService();
     final user = authService.currentUser;
+    final bgColor = AppColors.bg(context);
+    final cardColor = AppColors.card(context);
+    final borderColor = AppColors.borderOf(context);
+    final textPrimary = AppColors.textPrimaryOf(context);
+    final textSecondary = AppColors.textSecondaryOf(context);
 
     if (user == null) {
       return Scaffold(
+        backgroundColor: bgColor,
         appBar: AppBar(
           title: const Text('My Profile', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
+          actions: const [DarkModeToggleButton()],
         ),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.account_circle_outlined, size: 72, color: AppColors.textSecondary),
+              Icon(Icons.account_circle_outlined, size: 72, color: textSecondary),
               const SizedBox(height: 16),
-              const Text('Please login to view your profile', style: TextStyle(fontSize: 16, color: AppColors.textSecondary)),
+              Text('Please login to view your profile', style: TextStyle(fontSize: 16, color: textSecondary)),
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: () => Navigator.pushReplacement(
@@ -51,7 +108,7 @@ class ProfileScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: bgColor,
       appBar: AppBar(
         title: const Text(
           'My Profile',
@@ -60,6 +117,7 @@ class ProfileScreen extends StatelessWidget {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: const [DarkModeToggleButton()],
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: authService.getUserProfileStream(user.uid),
@@ -70,7 +128,7 @@ class ProfileScreen extends StatelessWidget {
 
           final data = snapshot.data?.data() ?? {};
           final name = data['name'] ?? user.email ?? 'Customer';
-          final email = data['email'] ?? user.email ?? '';
+          final email = (data['email'] ?? user.email ?? '').toString();
           final phone = data['phone'] ?? 'Not set';
           final address = data['address'] ?? 'Not set';
           final city = data['city'] ?? 'Dhaka';
@@ -197,9 +255,9 @@ class ProfileScreen extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cardColor,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: borderColor),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.04),
@@ -211,23 +269,128 @@ class ProfileScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Contact & Location Information',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            color: textPrimary,
                           ),
                         ),
                         const Divider(height: 24),
-                        _buildInfoRow(Icons.phone_outlined, 'Phone', phone),
+                        _buildInfoRow(context, Icons.phone_outlined, 'Phone', phone),
                         const SizedBox(height: 14),
-                        _buildInfoRow(Icons.home_outlined, 'Address', address),
+                        _buildInfoRow(context, Icons.home_outlined, 'Address', address),
                         const SizedBox(height: 14),
                         _buildInfoRow(
+                          context,
                           Icons.location_city_outlined,
                           'City / Area',
                           area.isNotEmpty ? '$area, $city' : city,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // System Preferences Card (Dark Mode + Push Notifications)
+                FadeSlideIn(
+                  delayMs: 110,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: borderColor),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        ValueListenableBuilder<ThemeMode>(
+                          valueListenable: ThemeController.instance,
+                          builder: (context, mode, _) {
+                            final isDark = mode == ThemeMode.dark;
+                            return SwitchListTile.adaptive(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                              secondary: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                                  color: AppColors.accentTextOf(context),
+                                  size: 20,
+                                ),
+                              ),
+                              title: Text(
+                                'Dark Mode',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              subtitle: Text(
+                                isDark ? 'Dark theme enabled' : 'Light theme enabled',
+                                style: TextStyle(fontSize: 12, color: textSecondary),
+                              ),
+                              value: isDark,
+                              onChanged: (val) => ThemeController.instance.setDarkMode(val),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, indent: 56),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: NotificationService.instance.enabledNotifier,
+                          builder: (context, notifEnabled, _) {
+                            return SwitchListTile.adaptive(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                              secondary: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.secondary.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  notifEnabled
+                                      ? Icons.notifications_active_outlined
+                                      : Icons.notifications_off_outlined,
+                                  color: AppColors.accentTextOf(context),
+                                  size: 20,
+                                ),
+                              ),
+                              title: Text(
+                                'Push Notifications',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              subtitle: Text(
+                                notifEnabled
+                                    ? 'Alerts for booking updates & messages'
+                                    : 'Notifications muted',
+                                style: TextStyle(fontSize: 12, color: textSecondary),
+                              ),
+                              value: notifEnabled,
+                              onChanged: (val) async {
+                                await NotificationService.instance.setEnabled(val);
+                                if (val) {
+                                  await NotificationService.instance.sendTestAlert();
+                                }
+                              },
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -241,9 +404,9 @@ class ProfileScreen extends StatelessWidget {
                   delayMs: 140,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cardColor,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: borderColor),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.04),
@@ -255,6 +418,7 @@ class ProfileScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         _buildMenuTile(
+                          context,
                           icon: Icons.assignment_outlined,
                           title: 'My Bookings',
                           subtitle: 'View booking history and status',
@@ -267,6 +431,7 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         const Divider(height: 1, indent: 56),
                         _buildMenuTile(
+                          context,
                           icon: Icons.favorite_border_rounded,
                           title: 'Saved Providers',
                           subtitle: 'View your favorite service experts',
@@ -279,6 +444,7 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         const Divider(height: 1, indent: 56),
                         _buildMenuTile(
+                          context,
                           icon: Icons.edit_note_rounded,
                           title: 'Edit Personal Details',
                           subtitle: 'Change phone, address, and city',
@@ -293,6 +459,15 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         const Divider(height: 1, indent: 56),
                         _buildMenuTile(
+                          context,
+                          icon: Icons.lock_reset_rounded,
+                          title: 'Reset Password',
+                          subtitle: 'Email a password reset link',
+                          onTap: () => _sendPasswordReset(context, authService, email),
+                        ),
+                        const Divider(height: 1, indent: 56),
+                        _buildMenuTile(
+                          context,
                           icon: Icons.logout_rounded,
                           iconColor: AppColors.error,
                           title: 'Logout',
@@ -345,17 +520,17 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value) {
+  Widget _buildInfoRow(BuildContext context, IconData icon, String label, String value) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.08),
+            color: AppColors.primary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 18, color: AppColors.primary),
+          child: Icon(icon, size: 18, color: AppColors.accentTextOf(context)),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -364,15 +539,15 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
               ),
               const SizedBox(height: 2),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                 ),
               ),
             ],
@@ -382,36 +557,38 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuTile({
+  Widget _buildMenuTile(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
     Color? iconColor,
   }) {
+    final activeIconColor = iconColor ?? AppColors.accentTextOf(context);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: (iconColor ?? AppColors.primary).withValues(alpha: 0.08),
+          color: activeIconColor.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, color: iconColor ?? AppColors.primary, size: 20),
+        child: Icon(icon, color: activeIconColor, size: 20),
       ),
       title: Text(
         title,
         style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 14,
-          color: iconColor ?? AppColors.textPrimary,
+          color: iconColor ?? AppColors.textPrimaryOf(context),
         ),
       ),
       subtitle: Text(
         subtitle,
-        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
       ),
-      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textSecondary),
+      trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textSecondaryOf(context)),
       onTap: onTap,
     );
   }

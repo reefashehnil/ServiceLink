@@ -467,7 +467,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
     final startingPrice = (widget.providerData['startingPrice'] ?? 0.0).toDouble();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         title: const Text('Book Appointment', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: AppColors.primary,
@@ -479,7 +479,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
       bottomNavigationBar: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           boxShadow: [
             BoxShadow(

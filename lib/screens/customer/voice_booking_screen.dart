@@ -617,7 +617,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
     final isEn = _lang == VoiceLang.en;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       body: Column(
         children: [
           _buildHeader(isEn),
@@ -795,14 +795,17 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
       required String label,
       required bool filled,
     }) {
+      final isDark = AppColors.isDark(context);
       return AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: filled ? const Color(0xFFECFDF5) : Colors.white,
+          color: filled
+              ? (isDark ? AppColors.success.withValues(alpha: 0.18) : const Color(0xFFECFDF5))
+              : AppColors.card(context),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: filled ? AppColors.success : const Color(0xFFE2E8F0),
+            color: filled ? AppColors.success : AppColors.borderOf(context),
           ),
         ),
         child: Row(
@@ -811,7 +814,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
             Icon(
               filled ? Icons.check_circle_rounded : icon,
               size: 14,
-              color: filled ? AppColors.success : AppColors.textSecondary,
+              color: filled ? AppColors.success : AppColors.textSecondaryOf(context),
             ),
             const SizedBox(width: 5),
             Text(
@@ -819,7 +822,9 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: filled ? const Color(0xFF065F46) : AppColors.textSecondary,
+                color: filled
+                    ? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46))
+                    : AppColors.textSecondaryOf(context),
               ),
             ),
           ],
@@ -881,14 +886,14 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration: BoxDecoration(
-                  color: m.isUser ? AppColors.primary : Colors.white,
+                  color: m.isUser ? AppColors.primary : AppColors.card(context),
                   borderRadius: BorderRadius.only(
                     topLeft: const Radius.circular(18),
                     topRight: const Radius.circular(18),
                     bottomLeft: Radius.circular(m.isUser ? 18 : 4),
                     bottomRight: Radius.circular(m.isUser ? 4 : 18),
                   ),
-                  border: m.isUser ? null : Border.all(color: const Color(0xFFE2E8F0)),
+                  border: m.isUser ? null : Border.all(color: AppColors.borderOf(context)),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.04),
@@ -902,7 +907,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.42,
-                    color: m.isUser ? Colors.white : AppColors.textPrimary,
+                    color: m.isUser ? Colors.white : AppColors.textPrimaryOf(context),
                   ),
                 ),
               ),
@@ -950,15 +955,15 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.06),
+                    color: AppColors.accentTextOf(context).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                    border: Border.all(color: AppColors.accentTextOf(context).withValues(alpha: 0.3)),
                   ),
                   child: Text(
                     '"$s"',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.primary,
+                      color: AppColors.accentTextOf(context),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -1080,9 +1085,9 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
         margin: const EdgeInsets.only(top: 6, bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35), width: 1.5),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.45), width: 1.5),
           boxShadow: [
             BoxShadow(
               color: AppColors.primary.withValues(alpha: 0.1),
@@ -1099,26 +1104,26 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: AppColors.primary.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.assignment_turned_in_rounded, color: AppColors.primary, size: 20),
+                  child: Icon(Icons.assignment_turned_in_rounded, color: AppColors.accentTextOf(context), size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     isEn ? 'Confirm Booking Summary' : 'বুকিং সারসংক্ষেপ নিশ্চিত করুন',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: AppColors.textPrimary,
+                      color: AppColors.textPrimaryOf(context),
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, color: AppColors.borderOf(context)),
             const SizedBox(height: 10),
             _infoRow(isEn ? 'Service' : 'সার্ভিস', p.matchedCategory),
             _infoRow(
@@ -1265,7 +1270,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
             width: 118,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondaryOf(context)),
             ),
           ),
           Expanded(
@@ -1274,7 +1279,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: highlight ? FontWeight.bold : FontWeight.w600,
-                color: highlight ? AppColors.primary : AppColors.textPrimary,
+                color: highlight ? AppColors.accentTextOf(context) : AppColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -1287,7 +1292,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
@@ -1308,7 +1313,7 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.08),
+                  color: AppColors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
@@ -1316,10 +1321,10 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                       ? _liveTranscript
                       : (isEn ? 'Listening... Speak naturally' : 'শুনছি... স্বাভাবিকভাবে বলুন'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
+                    color: AppColors.accentTextOf(context),
                   ),
                 ),
               ),
@@ -1329,19 +1334,20 @@ class _VoiceBookingScreenState extends State<VoiceBookingScreen>
                   Expanded(
                     child: TextField(
                       controller: _textCtrl,
+                      style: TextStyle(color: AppColors.textPrimaryOf(context)),
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _submitTypedText(),
                       decoration: InputDecoration(
                         hintText: isEn
                             ? 'Type service, location, budget...'
                             : 'সার্ভিস, ঠিকানা ও বাজেট লিখুন...',
-                        hintStyle: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        hintStyle: TextStyle(fontSize: 13, color: AppColors.textSecondaryOf(context)),
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
+                        fillColor: AppColors.inputFill(context),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(color: AppColors.borderOf(context)),
                         ),
                       ),
                     ),

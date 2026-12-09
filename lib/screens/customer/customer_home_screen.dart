@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
 import '../../services/category_service.dart';
@@ -97,10 +98,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -111,7 +112,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 trailing,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
               ),
             ),
           ],
@@ -126,7 +127,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final isGuest = (user == null);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: AppColors.primary,
@@ -198,6 +199,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               },
             ),
           ],
+          const DarkModeToggleButton(color: Colors.white),
           IconButton(
             icon: const Icon(Icons.map_outlined, color: Colors.white),
             tooltip: 'Nearby Map',
@@ -319,7 +321,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.card(context),
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
@@ -334,11 +336,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                 Expanded(
                                   child: TextField(
                                     controller: _searchController,
+                                    style: TextStyle(color: AppColors.textPrimaryOf(context)),
                                     onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
                                     decoration: InputDecoration(
+                                      filled: false,
                                       hintText: 'Search by provider name or area...',
-                                      hintStyle: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
-                                      prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                                      hintStyle: TextStyle(fontSize: 14, color: AppColors.textSecondaryOf(context)),
+                                      prefixIcon: Icon(Icons.search, color: AppColors.accentTextOf(context)),
                                       suffixIcon: _searchQuery.isNotEmpty
                                           ? IconButton(
                                               icon: const Icon(Icons.clear, size: 18),
@@ -349,6 +353,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                             )
                                           : null,
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
                                     ),
                                   ),
                                 ),
@@ -359,7 +365,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                   margin: const EdgeInsets.symmetric(horizontal: 4),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.mic_rounded, color: AppColors.primary),
+                                  icon: Icon(Icons.mic_rounded, color: AppColors.accentTextOf(context)),
                                   tooltip: 'AI Voice Booking',
                                   onPressed: () {
                                     Navigator.push(
@@ -369,7 +375,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                   },
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.map_rounded, color: AppColors.primary),
+                                  icon: Icon(Icons.map_rounded, color: AppColors.accentTextOf(context)),
                                   tooltip: 'Nearby Map',
                                   onPressed: () {
                                     Navigator.push(
@@ -544,13 +550,15 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                       gradient: LinearGradient(
                                         colors: isSelected
                                             ? const [AppColors.primary, AppColors.secondary]
-                                            : const [Colors.white, Color(0xFFF1F7FB)],
+                                            : AppColors.isDark(context)
+                                                ? const [AppColors.darkSurface, AppColors.darkSurfaceAlt]
+                                                : const [Colors.white, Color(0xFFF1F7FB)],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
                                       ),
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
-                                        color: isSelected ? Colors.transparent : const Color(0xFFE2E8F0),
+                                        color: isSelected ? Colors.transparent : AppColors.borderOf(context),
                                         width: 1.2,
                                       ),
                                       boxShadow: [
@@ -565,7 +573,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                     ),
                                     child: Icon(
                                       catIcon,
-                                      color: isSelected ? Colors.white : AppColors.primary,
+                                      color: isSelected ? Colors.white : AppColors.accentTextOf(context),
                                       size: 26,
                                     ),
                                   ),
@@ -581,7 +589,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                      color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                                      color: isSelected
+                                          ? AppColors.accentTextOf(context)
+                                          : AppColors.textPrimaryOf(context),
                                     ),
                                     child: Text(catName),
                                   ),
@@ -718,9 +728,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       child: PressScale(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.card(context),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: AppColors.borderOf(context)),
                             boxShadow: [
                               BoxShadow(
                                 color: AppColors.primary.withValues(alpha: 0.07),
@@ -730,7 +740,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             ],
                           ),
                           child: Material(
-                            color: Colors.white,
+                            color: AppColors.card(context),
                             borderRadius: BorderRadius.circular(19),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
@@ -842,10 +852,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                                 name,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontWeight: FontWeight.bold,
                                                   fontSize: 14,
-                                                  color: AppColors.textPrimary,
+                                                  color: AppColors.textPrimaryOf(context),
                                                 ),
                                               ),
                                               const SizedBox(height: 2),
@@ -853,9 +863,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                                 categories.isNotEmpty ? categories.first : 'Services',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 11,
-                                                  color: AppColors.primary,
+                                                  color: AppColors.accentTextOf(context),
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),

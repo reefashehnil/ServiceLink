@@ -50,7 +50,7 @@ class FavoritesScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         title: const Text(
           'Saved Providers',
@@ -77,21 +77,21 @@ class FavoritesScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
+                      color: AppColors.primary.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.favorite_border_rounded, size: 54, color: AppColors.primary),
+                    child: Icon(Icons.favorite_border_rounded, size: 54, color: AppColors.accentTextOf(context)),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     'No saved providers yet',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimaryOf(context)),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Tap the heart icon on any provider profile\nto save them for quick access later.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondaryOf(context)),
                   ),
                 ],
               ),
@@ -119,9 +119,9 @@ class FavoritesScreen extends StatelessWidget {
                 delayMs: (index * 50).clamp(0, 300),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.card(context),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: AppColors.borderOf(context)),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.04),
@@ -148,16 +148,16 @@ class FavoritesScreen extends StatelessWidget {
                             width: 52,
                             height: 52,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
+                              color: AppColors.primary.withValues(alpha: 0.14),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
                               child: Text(
                                 initial,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
+                                  color: AppColors.accentTextOf(context),
                                 ),
                               ),
                             ),
@@ -171,16 +171,16 @@ class FavoritesScreen extends StatelessWidget {
                                   name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.textPrimaryOf(context),
                                   ),
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
                                   category,
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                  style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
                                 ),
                                 const SizedBox(height: 6),
                                 Row(

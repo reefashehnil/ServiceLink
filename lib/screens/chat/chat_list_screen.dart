@@ -70,7 +70,7 @@ class ChatListScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: _appBar(),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: chatService.getUserConversationsStream(
@@ -95,15 +95,15 @@ class ChatListScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: AppColors.primary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.chat_bubble_outline, size: 52, color: AppColors.primary),
+                        child: Icon(Icons.chat_bubble_outline, size: 52, color: AppColors.accentTextOf(context)),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
+                      Text(
                         'No Messages Yet',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimaryOf(context)),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -111,7 +111,7 @@ class ChatListScreen extends StatelessWidget {
                             ? 'Messages from customers requesting your services will appear here.'
                             : 'You have not started any conversations with service providers yet.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: AppColors.textSecondaryOf(context)),
                       ),
                     ],
                   ),
@@ -149,12 +149,16 @@ class ChatListScreen extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 10),
                     decoration: BoxDecoration(
-                      color: hasUnread ? const Color(0xFFF0F8FC) : Colors.white,
+                      color: hasUnread
+                          ? (AppColors.isDark(context)
+                              ? AppColors.primary.withValues(alpha: 0.22)
+                              : const Color(0xFFF0F8FC))
+                          : AppColors.card(context),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: hasUnread
                             ? AppColors.primary.withValues(alpha: 0.35)
-                            : const Color(0xFFE2E8F0),
+                            : AppColors.borderOf(context),
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -244,7 +248,7 @@ class ChatListScreen extends StatelessWidget {
                                       style: TextStyle(
                                         fontWeight: hasUnread ? FontWeight.bold : FontWeight.w600,
                                         fontSize: 15,
-                                        color: hasUnread ? Colors.black : AppColors.textPrimary,
+                                        color: AppColors.textPrimaryOf(context),
                                       ),
                                     ),
                                     const SizedBox(height: 3),

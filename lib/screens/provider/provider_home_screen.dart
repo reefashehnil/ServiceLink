@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/fx.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 import 'package:servicelink/services/booking_service.dart';
 import 'package:servicelink/services/chat_service.dart';
 import 'package:servicelink/services/provider_service.dart';
@@ -208,7 +210,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: AppColors.primary,
@@ -239,6 +241,20 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
           ],
         ),
         actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: NotificationService.instance.enabledNotifier,
+            builder: (context, enabled, _) => IconButton(
+              icon: Icon(
+                enabled ? Icons.notifications_active_outlined : Icons.notifications_off_outlined,
+              ),
+              tooltip: enabled ? 'Mute Alerts' : 'Enable Alerts',
+              onPressed: () async {
+                await NotificationService.instance.setEnabled(!enabled);
+                if (!enabled) await NotificationService.instance.sendTestAlert();
+              },
+            ),
+          ),
+          const DarkModeToggleButton(color: Colors.white),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
@@ -256,7 +272,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           boxShadow: [
             BoxShadow(
@@ -270,10 +286,10 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           child: BottomNavigationBar(
             currentIndex: _currentIndex,
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.card(context),
             elevation: 0,
-            selectedItemColor: AppColors.primary,
-            unselectedItemColor: AppColors.textSecondary,
+            selectedItemColor: AppColors.accentTextOf(context),
+            unselectedItemColor: AppColors.textSecondaryOf(context),
             onTap: (index) => setState(() => _currentIndex = index),
             items: [
               const BottomNavigationBarItem(
