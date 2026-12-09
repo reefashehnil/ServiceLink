@@ -12,6 +12,7 @@ import 'customer_bookings_screen.dart';
 import '../chat/chat_list_screen.dart';
 import 'nearby_providers_map_screen.dart';
 import 'profile_screen.dart';
+import 'voice_booking_screen.dart';
 import 'package:servicelink/services/chat_service.dart';
 //streambuilder
 class CustomerHomeScreen extends StatefulWidget {
@@ -356,6 +357,16 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                   width: 1,
                                   color: Colors.grey.withValues(alpha: 0.3),
                                   margin: const EdgeInsets.symmetric(horizontal: 4),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.mic_rounded, color: AppColors.primary),
+                                  tooltip: 'AI Voice Booking',
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const VoiceBookingScreen()),
+                                    );
+                                  },
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.map_rounded, color: AppColors.primary),
@@ -952,8 +963,27 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               },
             ),
 
-            const SizedBox(height: 32),
+            const SizedBox(height: 88),
           ],
+        ),
+      ),
+      floatingActionButton: PressScale(
+        child: FloatingActionButton.extended(
+          heroTag: 'voice_booking_fab',
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const VoiceBookingScreen()),
+            );
+          },
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 5,
+          icon: const Icon(Icons.mic_rounded),
+          label: const Text(
+            'Voice Book',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+          ),
         ),
       ),
     );

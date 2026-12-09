@@ -48,3 +48,6 @@ app.*.map.json
 **/android/local.properties
 **/android/.gradle
 
+# Local API secrets (never commit)
+secrets.json
+

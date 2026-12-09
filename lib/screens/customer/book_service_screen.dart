@@ -7,7 +7,11 @@ import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
 import '../../services/coupon_service.dart';
 import 'customer_bookings_screen.dart';
-
+//pickDate()
+//showdatepicker
+//pickdate
+//_handleconfirmbooking
+//createbooking
 class BookServiceScreen extends StatefulWidget {
   final Map<String, dynamic> providerData;
 
@@ -112,7 +116,7 @@ class _BookServiceScreenState extends State<BookServiceScreen> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickDate() async {  ////////////////////date
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
