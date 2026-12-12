@@ -198,207 +198,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
   void _showForgotPasswordSheet() {
     final initial = _emailOrUserInputController.text.trim();
-    final emailCtrl = TextEditingController(
-      text: initial.contains('@') ? initial : '',
-    );
-    final sheetFormKey = GlobalKey<FormState>();
-    bool sending = false;
-    bool sent = false;
-    String? errorMsg;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-            final cardColor = AppColors.card(ctx);
-            final titleColor = AppColors.textPrimaryOf(ctx);
-            final subColor = AppColors.textSecondaryOf(ctx);
-
-            return Container(
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.borderOf(ctx),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            sent ? Icons.mark_email_read_rounded : Icons.lock_reset_rounded,
-                            color: sent ? AppColors.success : AppColors.accentTextOf(ctx),
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                sent ? 'Reset Email Sent' : 'Reset Password',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: titleColor,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                sent
-                                    ? 'Follow the link in your inbox to set a new password.'
-                                    : 'Enter your registered email to receive a reset link.',
-                                style: TextStyle(fontSize: 12.5, color: subColor),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    if (sent) ...[
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
-                        ),
-                        child: Text(
-                          'We sent a password reset link to ${emailCtrl.text.trim()}.\nIf you do not see it within a minute, please check your Spam/Junk folder.',
-                          style: TextStyle(fontSize: 13, color: titleColor, height: 1.45),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      ElevatedButton(
-                        onPressed: () => Navigator.pop(sheetCtx),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: const Text(
-                          'Back to Sign In',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                        ),
-                      ),
-                    ] else ...[
-                      Form(
-                        key: sheetFormKey,
-                        child: TextFormField(
-                          controller: emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          autofocus: true,
-                          decoration: _decoration(
-                            label: 'Registered Email',
-                            hint: 'user@example.com',
-                            icon: Icons.email_outlined,
-                          ),
-                          validator: (val) {
-                            final v = (val ?? '').trim();
-                            if (v.isEmpty || !v.contains('@') || !v.contains('.')) {
-                              return 'Please enter a valid email address';
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                      if (errorMsg != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          errorMsg!,
-                          style: const TextStyle(
-                            color: AppColors.error,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          onPressed: sending
-                              ? null
-                              : () async {
-                                  if (!sheetFormKey.currentState!.validate()) return;
-                                  setSheetState(() {
-                                    sending = true;
-                                    errorMsg = null;
-                                  });
-                                  try {
-                                    await _authService.sendPasswordResetEmail(emailCtrl.text.trim());
-                                    setSheetState(() {
-                                      sending = false;
-                                      sent = true;
-                                    });
-                                  } catch (e) {
-                                    setSheetState(() {
-                                      sending = false;
-                                      errorMsg = e.toString();
-                                    });
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: sending
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.send_rounded, size: 18),
-                          label: Text(
-                            sending ? 'Sending...' : 'Send Reset Link',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(() => emailCtrl.dispose());
+      builder: (_) => _ForgotPasswordSheet(
+        authService: _authService,
+        initialEmail: initial.contains('@') ? initial : '',
+      ),
+    );
   }
 
   void _showRegisterOptions() {
@@ -846,6 +654,245 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ForgotPasswordSheet extends StatefulWidget {
+  final AuthService authService;
+  final String initialEmail;
+
+  const _ForgotPasswordSheet({
+    required this.authService,
+    required this.initialEmail,
+  });
+
+  @override
+  State<_ForgotPasswordSheet> createState() => _ForgotPasswordSheetState();
+}
+
+class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailCtrl;
+  bool _sending = false;
+  bool _sent = false;
+  String? _errorMsg;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  OutlineInputBorder _border(Color color, {double width = 1.0}) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _sending = true;
+      _errorMsg = null;
+    });
+    try {
+      await widget.authService.sendPasswordResetEmail(_emailCtrl.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _sent = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _errorMsg = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isDark = AppColors.isDark(context);
+    final cardColor = AppColors.card(context);
+    final titleColor = AppColors.textPrimaryOf(context);
+    final subColor = AppColors.textSecondaryOf(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.borderOf(context),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    _sent ? Icons.mark_email_read_rounded : Icons.lock_reset_rounded,
+                    color: _sent ? AppColors.success : AppColors.accentTextOf(context),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _sent ? 'Reset Email Sent' : 'Reset Password',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: titleColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _sent
+                            ? 'Follow the link in your inbox to set a new password.'
+                            : 'Enter your registered email to receive a reset link.',
+                        style: TextStyle(fontSize: 12.5, color: subColor),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (_sent) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
+                ),
+                child: Text(
+                  'We sent a password reset link to ${_emailCtrl.text.trim()}.\nIf you do not see it within a minute, please check your Spam/Junk folder.',
+                  style: TextStyle(fontSize: 13, color: titleColor, height: 1.45),
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Back to Sign In',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+            ] else ...[
+              Form(
+                key: _formKey,
+                child: TextFormField(
+                  controller: _emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: 'Registered Email',
+                    hintText: 'user@example.com',
+                    prefixIcon: Icon(Icons.email_outlined, color: AppColors.accentTextOf(context)),
+                    filled: true,
+                    fillColor: AppColors.inputFill(context),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    border: _border(AppColors.borderOf(context)),
+                    enabledBorder: _border(AppColors.borderOf(context)),
+                    focusedBorder: _border(
+                      isDark ? AppColors.secondary : AppColors.primary,
+                      width: 1.6,
+                    ),
+                    errorBorder: _border(AppColors.error),
+                    focusedErrorBorder: _border(AppColors.error, width: 1.6),
+                  ),
+                  validator: (val) {
+                    final v = (val ?? '').trim();
+                    if (v.isEmpty || !v.contains('@') || !v.contains('.')) {
+                      return 'Please enter a valid email address';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              if (_errorMsg != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _errorMsg!,
+                  style: const TextStyle(
+                    color: AppColors.error,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _sending ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: _sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send_rounded, size: 18),
+                  label: Text(
+                    _sending ? 'Sending...' : 'Send Reset Link',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
